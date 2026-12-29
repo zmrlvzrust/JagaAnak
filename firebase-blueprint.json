@@ -1,0 +1,294 @@
+{
+  "entities": {
+    "Family": {
+      "title": "Family",
+      "description": "Grup keluarga yang menghubungkan perangkat orang tua dan perangkat anak.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "ownerUid": { "type": "string" },
+        "parentUids": { "type": "array" },
+        "memberUids": { "type": "array" },
+        "pairingCode": { "type": "string" },
+        "pairingEnabled": { "type": "boolean" },
+        "pinHash": { "type": "string" },
+        "pinSalt": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "ownerUid", "parentUids", "memberUids", "pairingCode", "pairingEnabled", "pinHash", "pinSalt", "createdAt", "updatedAt"]
+    },
+    "PairingCode": {
+      "title": "PairingCode",
+      "description": "Lookup langsung kode pairing 6 karakter ke familyId tanpa izin list.",
+      "type": "object",
+      "properties": {
+        "familyId": { "type": "string" },
+        "ownerUid": { "type": "string" },
+        "familyName": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["familyId", "ownerUid", "familyName", "active", "createdAt"]
+    },
+    "ChildDevice": {
+      "title": "ChildDevice",
+      "description": "Perangkat anak beserta kuota weekday/weekend, pesan orang tua, dering pencari HP, lokasi, dan izin.",
+      "type": "object",
+      "properties": {
+        "familyId": { "type": "string" },
+        "ownerUid": { "type": "string" },
+        "childUid": { "type": "string" },
+        "parentUids": { "type": "array" },
+        "memberUids": { "type": "array" },
+        "childName": { "type": "string" },
+        "deviceModel": { "type": "string" },
+        "dailyLimitMinutes": { "type": "integer" },
+        "weekendLimitMinutes": { "type": "integer" },
+        "weekendScheduleEnabled": { "type": "boolean" },
+        "weekendBedtimeStart": { "type": "string" },
+        "weekendBedtimeEnd": { "type": "string" },
+        "bonusMinutesToday": { "type": "integer" },
+        "usedMinutesToday": { "type": "integer" },
+        "locked": { "type": "boolean" },
+        "lockReason": { "type": "string" },
+        "bedtimeStart": { "type": "string" },
+        "bedtimeEnd": { "type": "string" },
+        "bedtimeEnabled": { "type": "boolean" },
+        "studyStart": { "type": "string" },
+        "studyEnd": { "type": "string" },
+        "studyEnabled": { "type": "boolean" },
+        "apkApprovalRequired": { "type": "boolean" },
+        "safeBrowsingEnabled": { "type": "boolean" },
+        "blockedKeywords": { "type": "array" },
+        "parentMessage": { "type": "string" },
+        "parentMessageRead": { "type": "boolean" },
+        "ringRequested": { "type": "boolean" },
+        "batteryPercent": { "type": "integer" },
+        "lastLat": { "type": "number" },
+        "lastLng": { "type": "number" },
+        "locationLabel": { "type": "string" },
+        "insideSafeZone": { "type": "boolean" },
+        "sosActive": { "type": "boolean" },
+        "usageStatsReady": { "type": "boolean" },
+        "locationReady": { "type": "boolean" },
+        "accessibilityReady": { "type": "boolean" },
+        "deviceAdminReady": { "type": "boolean" },
+        "mirrorReady": { "type": "boolean" },
+        "online": { "type": "boolean" },
+        "lastSeenAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["familyId", "ownerUid", "childUid", "parentUids", "memberUids", "childName", "deviceModel", "dailyLimitMinutes", "bonusMinutesToday", "usedMinutesToday", "locked", "lockReason", "bedtimeStart", "bedtimeEnd", "bedtimeEnabled", "studyStart", "studyEnd", "studyEnabled", "apkApprovalRequired", "safeBrowsingEnabled", "blockedKeywords", "batteryPercent", "lastLat", "lastLng", "locationLabel", "insideSafeZone", "sosActive", "usageStatsReady", "locationReady", "accessibilityReady", "deviceAdminReady", "mirrorReady", "online", "createdAt", "updatedAt"]
+    },
+    "ApprovalRequest": {
+      "title": "ApprovalRequest",
+      "description": "Permintaan persetujuan instal APK atau tambahan waktu layar dari anak.",
+      "type": "object",
+      "properties": {
+        "familyId": { "type": "string" },
+        "deviceId": { "type": "string" },
+        "childName": { "type": "string" },
+        "type": { "type": "string", "enum": ["APK_INSTALL", "EXTRA_TIME"] },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
+        "title": { "type": "string" },
+        "packageName": { "type": "string" },
+        "requestedMinutes": { "type": "integer" },
+        "reason": { "type": "string" },
+        "parentNote": { "type": "string" },
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["familyId", "deviceId", "childName", "type", "status", "title", "packageName", "requestedMinutes", "reason", "parentNote", "ownerUid", "memberUids", "createdAt", "updatedAt"]
+    },
+    "AppRule": {
+      "title": "AppRule",
+      "description": "Aturan batas waktu dan pemblokiran per aplikasi.",
+      "type": "object",
+      "properties": {
+        "familyId": { "type": "string" },
+        "deviceId": { "type": "string" },
+        "packageName": { "type": "string" },
+        "appName": { "type": "string" },
+        "category": { "type": "string", "enum": ["GAME", "SOCIAL", "VIDEO", "EDUCATION", "OTHER"] },
+        "limitMinutes": { "type": "integer" },
+        "usedMinutes": { "type": "integer" },
+        "blocked": { "type": "boolean" },
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["familyId", "deviceId", "packageName", "appName", "category", "limitMinutes", "usedMinutes", "blocked", "ownerUid", "memberUids", "createdAt", "updatedAt"]
+    },
+    "GeofenceZone": {
+      "title": "GeofenceZone",
+      "description": "Zona aman GPS seperti Rumah atau Sekolah.",
+      "type": "object",
+      "properties": {
+        "familyId": { "type": "string" },
+        "name": { "type": "string" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "radiusMeters": { "type": "integer" },
+        "enabled": { "type": "boolean" },
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["familyId", "name", "latitude", "longitude", "radiusMeters", "enabled", "ownerUid", "memberUids", "createdAt", "updatedAt"]
+    },
+    "SafetyAlert": {
+      "title": "SafetyAlert",
+      "description": "Riwayat peringatan SOS, keluar zona aman, baterai lemah, izin dimatikan, atau upaya instal APK.",
+      "type": "object",
+      "properties": {
+        "familyId": { "type": "string" },
+        "deviceId": { "type": "string" },
+        "childName": { "type": "string" },
+        "type": { "type": "string", "enum": ["SOS", "GEOFENCE_EXIT", "APK_BLOCKED", "TIME_LIMIT", "LOW_BATTERY", "PERMISSION_OFF", "INFO"] },
+        "severity": { "type": "string", "enum": ["HIGH", "MEDIUM", "LOW"] },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "acknowledged": { "type": "boolean" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["familyId", "deviceId", "childName", "type", "severity", "title", "message", "acknowledged", "latitude", "longitude", "ownerUid", "memberUids", "createdAt", "updatedAt"]
+    },
+    "UsageLog": {
+      "title": "UsageLog",
+      "description": "Laporan harian waktu layar dan aplikasi teratas perangkat anak.",
+      "type": "object",
+      "properties": {
+        "familyId": { "type": "string" },
+        "deviceId": { "type": "string" },
+        "dayKey": { "type": "string" },
+        "totalMinutes": { "type": "integer" },
+        "topAppsSummary": { "type": "array" },
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["familyId", "deviceId", "dayKey", "totalMinutes", "topAppsSummary", "ownerUid", "memberUids", "createdAt", "updatedAt"]
+    },
+    "MirrorSession": {
+      "title": "MirrorSession",
+      "description": "Sesi mirroring layar berbasis izin MediaProjection dengan pratinjau frame terkompresi.",
+      "type": "object",
+      "properties": {
+        "familyId": { "type": "string" },
+        "deviceId": { "type": "string" },
+        "childName": { "type": "string" },
+        "permissionGranted": { "type": "boolean" },
+        "streaming": { "type": "boolean" },
+        "viewerActive": { "type": "boolean" },
+        "frameBase64": { "type": "string" },
+        "frameWidth": { "type": "integer" },
+        "frameHeight": { "type": "integer" },
+        "frameSeq": { "type": "integer" },
+        "statusMessage": { "type": "string" },
+        "ownerUid": { "type": "string" },
+        "childUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["familyId", "deviceId", "childName", "permissionGranted", "streaming", "viewerActive", "frameBase64", "frameWidth", "frameHeight", "frameSeq", "statusMessage", "ownerUid", "childUid", "memberUids", "createdAt", "updatedAt"]
+    },
+    "FamilyTask": {
+      "title": "FamilyTask",
+      "description": "Misi harian dengan hadiah tambahan waktu layar (Task-to-Earn).",
+      "type": "object",
+      "properties": {
+        "familyId": { "type": "string" },
+        "deviceId": { "type": "string" },
+        "childName": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "rewardMinutes": { "type": "integer" },
+        "status": { "type": "string", "enum": ["OPEN", "SUBMITTED", "APPROVED", "REJECTED"] },
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["familyId", "deviceId", "childName", "title", "description", "rewardMinutes", "status", "ownerUid", "memberUids", "createdAt", "updatedAt"]
+    },
+    "LocationLog": {
+      "title": "LocationLog",
+      "description": "Riwayat perjalanan dan jam masuk/keluar zona aman perangkat anak.",
+      "type": "object",
+      "properties": {
+        "familyId": { "type": "string" },
+        "deviceId": { "type": "string" },
+        "childName": { "type": "string" },
+        "eventLabel": { "type": "string" },
+        "zoneName": { "type": "string" },
+        "insideSafeZone": { "type": "boolean" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["familyId", "deviceId", "childName", "eventLabel", "zoneName", "insideSafeZone", "latitude", "longitude", "ownerUid", "memberUids", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/families/{familyId}": {
+      "schema": { "$ref": "#/entities/Family" },
+      "description": "Dokumen induk keluarga, kode pairing, dan hash PIN orang tua."
+    },
+    "/pairingCodes/{code}": {
+      "schema": { "$ref": "#/entities/PairingCode" },
+      "description": "Lookup langsung kode pairing 6 karakter."
+    },
+    "/families/{familyId}/devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/ChildDevice" },
+      "description": "Status real-time, kuota waktu weekday/weekend, pesan, dering pencari, lokasi, dan izin perangkat anak."
+    },
+    "/families/{familyId}/requests/{requestId}": {
+      "schema": { "$ref": "#/entities/ApprovalRequest" },
+      "description": "Antrean persetujuan instal APK dan permintaan tambah waktu."
+    },
+    "/families/{familyId}/appRules/{ruleId}": {
+      "schema": { "$ref": "#/entities/AppRule" },
+      "description": "Batas waktu harian dan status blokir per aplikasi."
+    },
+    "/families/{familyId}/geofences/{geofenceId}": {
+      "schema": { "$ref": "#/entities/GeofenceZone" },
+      "description": "Daftar zona aman GPS."
+    },
+    "/families/{familyId}/alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/SafetyAlert" },
+      "description": "Riwayat peringatan SOS, keluar zona aman, baterai lemah, izin dimatikan, dan upaya APK."
+    },
+    "/families/{familyId}/usageLogs/{logId}": {
+      "schema": { "$ref": "#/entities/UsageLog" },
+      "description": "Laporan harian durasi layar dan ringkasan aplikasi teratas."
+    },
+    "/families/{familyId}/mirror/{deviceId}": {
+      "schema": { "$ref": "#/entities/MirrorSession" },
+      "description": "Status izin dan frame terkompresi mirroring layar perangkat anak."
+    },
+    "/families/{familyId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/FamilyTask" },
+      "description": "Misi harian dan hadiah waktu layar untuk anak."
+    },
+    "/families/{familyId}/locationLogs/{logId}": {
+      "schema": { "$ref": "#/entities/LocationLog" },
+      "description": "Riwayat perjalanan dan jam masuk/keluar zona aman."
+    }
+  }
+}

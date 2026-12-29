@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">JagaAnak</string>
+    <string name="accessibility_apk_guard_desc">JagaAnak memantau layar instalasi aplikasi baru agar anak memerlukan persetujuan orang tua sebelum memasang APK.</string>
+    <string name="device_admin_desc">Melindungi aplikasi JagaAnak agar tidak dihapus atau dimatikan oleh anak tanpa PIN orang tua.</string>
+    <string name="mirror_channel_name">Berbagi Layar JagaAnak</string>
+    <string name="mirror_channel_desc">Menampilkan notifikasi aktif saat perangkat anak mengizinkan mirroring layar ke orang tua.</string>
+    <string name="alerts_channel_name">Peringatan Keluarga</string>
+    <string name="alerts_channel_desc">Notifikasi untuk sinyal SOS, permintaan instal APK, dan perubahan zona aman.</string>
+    <string name="sign_in_with_google">Masuk dengan Google</string>
+</resources>

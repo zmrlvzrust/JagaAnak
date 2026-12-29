@@ -1,0 +1,6 @@
+{
+  "name": "JagaAnak",
+  "description": "Aplikasi kontrol orang tua untuk memantau aktivitas gadget anak, mengatur batas waktu, persetujuan instal APK, lokasi GPS, tombol SOS, dan mirroring layar berizin.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

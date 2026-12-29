@@ -1,0 +1,577 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCode(code) {
+      return code is string && code.size() == 6 && code.matches('^[A-Z0-9]{6}$');
+    }
+
+    function isValidTimeHHMM(val) {
+      return val is string && val.size() == 5 && val.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isBoundedStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function familyDoc(familyId) {
+      return get(/databases/$(database)/documents/families/$(familyId));
+    }
+
+    function isFamilyMember(familyId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/families/$(familyId)) &&
+        request.auth.uid in familyDoc(familyId).data.memberUids;
+    }
+
+    function isFamilyParent(familyId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/families/$(familyId)) &&
+        request.auth.uid in familyDoc(familyId).data.parentUids;
+    }
+
+    // --- Entity Validation Helpers ---
+    function isValidFamily(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+        data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+        isBoundedStringList(data.parentUids, 5) && data.parentUids.size() >= 1 &&
+        data.ownerUid in data.parentUids &&
+        isBoundedStringList(data.memberUids, 10) && data.memberUids.size() >= 1 &&
+        data.ownerUid in data.memberUids &&
+        isValidCode(data.pairingCode) &&
+        data.pairingEnabled is bool &&
+        data.pinHash is string && data.pinHash.size() == 64 &&
+        data.pinSalt is string && data.pinSalt.size() >= 8 && data.pinSalt.size() <= 64 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPairingCode(data) {
+      return isValidId(data.familyId) &&
+        data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+        data.familyName is string && data.familyName.size() >= 1 && data.familyName.size() <= 60 &&
+        data.active is bool &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidChildDevice(data, familyId) {
+      return data.familyId == familyId &&
+        data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+        data.childUid is string && data.childUid.size() >= 1 && data.childUid.size() <= 128 &&
+        isBoundedStringList(data.parentUids, 5) && data.parentUids.size() >= 1 &&
+        isBoundedStringList(data.memberUids, 10) && data.memberUids.size() >= 1 &&
+        data.childName is string && data.childName.size() >= 1 && data.childName.size() <= 40 &&
+        data.deviceModel is string && data.deviceModel.size() >= 1 && data.deviceModel.size() <= 80 &&
+        data.dailyLimitMinutes is int && data.dailyLimitMinutes >= 15 && data.dailyLimitMinutes <= 720 &&
+        (!('weekendLimitMinutes' in data) || (data.weekendLimitMinutes is int && data.weekendLimitMinutes >= 15 && data.weekendLimitMinutes <= 720)) &&
+        (!('weekendScheduleEnabled' in data) || data.weekendScheduleEnabled is bool) &&
+        (!('weekendBedtimeStart' in data) || isValidTimeHHMM(data.weekendBedtimeStart)) &&
+        (!('weekendBedtimeEnd' in data) || isValidTimeHHMM(data.weekendBedtimeEnd)) &&
+        data.bonusMinutesToday is int && data.bonusMinutesToday >= 0 && data.bonusMinutesToday <= 360 &&
+        data.usedMinutesToday is int && data.usedMinutesToday >= 0 && data.usedMinutesToday <= 1440 &&
+        data.locked is bool &&
+        data.lockReason is string && data.lockReason.size() <= 100 &&
+        isValidTimeHHMM(data.bedtimeStart) &&
+        isValidTimeHHMM(data.bedtimeEnd) &&
+        data.bedtimeEnabled is bool &&
+        isValidTimeHHMM(data.studyStart) &&
+        isValidTimeHHMM(data.studyEnd) &&
+        data.studyEnabled is bool &&
+        data.apkApprovalRequired is bool &&
+        data.safeBrowsingEnabled is bool &&
+        isBoundedStringList(data.blockedKeywords, 20) &&
+        (!('parentMessage' in data) || (data.parentMessage is string && data.parentMessage.size() <= 200)) &&
+        (!('parentMessageRead' in data) || data.parentMessageRead is bool) &&
+        (!('ringRequested' in data) || data.ringRequested is bool) &&
+        data.batteryPercent is int && data.batteryPercent >= 0 && data.batteryPercent <= 100 &&
+        data.lastLat is number && data.lastLat >= -90.0 && data.lastLat <= 90.0 &&
+        data.lastLng is number && data.lastLng >= -180.0 && data.lastLng <= 180.0 &&
+        data.locationLabel is string && data.locationLabel.size() <= 120 &&
+        data.insideSafeZone is bool &&
+        data.sosActive is bool &&
+        data.usageStatsReady is bool &&
+        data.locationReady is bool &&
+        data.accessibilityReady is bool &&
+        data.deviceAdminReady is bool &&
+        data.mirrorReady is bool &&
+        data.online is bool &&
+        (!('lastSeenAt' in data) || data.lastSeenAt == null || isValidTimestamp(data.lastSeenAt)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidApprovalRequest(data, familyId) {
+      return data.familyId == familyId &&
+        isValidId(data.deviceId) &&
+        data.childName is string && data.childName.size() >= 1 && data.childName.size() <= 40 &&
+        data.type in ['APK_INSTALL', 'EXTRA_TIME'] &&
+        data.status in ['PENDING', 'APPROVED', 'REJECTED'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+        data.packageName is string && data.packageName.size() <= 160 &&
+        data.requestedMinutes is int && data.requestedMinutes >= 0 && data.requestedMinutes <= 180 &&
+        data.reason is string && data.reason.size() <= 240 &&
+        data.parentNote is string && data.parentNote.size() <= 240 &&
+        data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+        isBoundedStringList(data.memberUids, 10) && data.memberUids.size() >= 1 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAppRule(data, familyId) {
+      return data.familyId == familyId &&
+        isValidId(data.deviceId) &&
+        data.packageName is string && data.packageName.size() >= 1 && data.packageName.size() <= 160 &&
+        data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 60 &&
+        data.category in ['GAME', 'SOCIAL', 'VIDEO', 'EDUCATION', 'OTHER'] &&
+        data.limitMinutes is int && data.limitMinutes >= 0 && data.limitMinutes <= 720 &&
+        data.usedMinutes is int && data.usedMinutes >= 0 && data.usedMinutes <= 1440 &&
+        data.blocked is bool &&
+        data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+        isBoundedStringList(data.memberUids, 10) && data.memberUids.size() >= 1 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidGeofenceZone(data, familyId) {
+      return data.familyId == familyId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+        data.latitude is number && data.latitude >= -90.0 && data.latitude <= 90.0 &&
+        data.longitude is number && data.longitude >= -180.0 && data.longitude <= 180.0 &&
+        data.radiusMeters is int && data.radiusMeters >= 50 && data.radiusMeters <= 5000 &&
+        data.enabled is bool &&
+        data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+        isBoundedStringList(data.memberUids, 10) && data.memberUids.size() >= 1 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSafetyAlert(data, familyId) {
+      return data.familyId == familyId &&
+        isValidId(data.deviceId) &&
+        data.childName is string && data.childName.size() >= 1 && data.childName.size() <= 40 &&
+        data.type in ['SOS', 'GEOFENCE_EXIT', 'APK_BLOCKED', 'TIME_LIMIT', 'LOW_BATTERY', 'PERMISSION_OFF', 'INFO'] &&
+        data.severity in ['HIGH', 'MEDIUM', 'LOW'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 300 &&
+        data.acknowledged is bool &&
+        data.latitude is number && data.latitude >= -90.0 && data.latitude <= 90.0 &&
+        data.longitude is number && data.longitude >= -180.0 && data.longitude <= 180.0 &&
+        data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+        isBoundedStringList(data.memberUids, 10) && data.memberUids.size() >= 1 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidUsageLog(data, familyId) {
+      return data.familyId == familyId &&
+        isValidId(data.deviceId) &&
+        data.dayKey is string && data.dayKey.size() == 10 && data.dayKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        data.totalMinutes is int && data.totalMinutes >= 0 && data.totalMinutes <= 1440 &&
+        isBoundedStringList(data.topAppsSummary, 15) &&
+        data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+        isBoundedStringList(data.memberUids, 10) && data.memberUids.size() >= 1 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMirrorSession(data, familyId) {
+      return data.familyId == familyId &&
+        isValidId(data.deviceId) &&
+        data.childName is string && data.childName.size() >= 1 && data.childName.size() <= 40 &&
+        data.permissionGranted is bool &&
+        data.streaming is bool &&
+        data.viewerActive is bool &&
+        data.frameBase64 is string && data.frameBase64.size() <= 650000 &&
+        data.frameWidth is int && data.frameWidth >= 0 && data.frameWidth <= 1920 &&
+        data.frameHeight is int && data.frameHeight >= 0 && data.frameHeight <= 1920 &&
+        data.frameSeq is int && data.frameSeq >= 0 &&
+        data.statusMessage is string && data.statusMessage.size() <= 160 &&
+        data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+        data.childUid is string && data.childUid.size() >= 1 && data.childUid.size() <= 128 &&
+        isBoundedStringList(data.memberUids, 10) && data.memberUids.size() >= 1 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFamilyTask(data, familyId) {
+      return data.familyId == familyId &&
+        isValidId(data.deviceId) &&
+        data.childName is string && data.childName.size() >= 1 && data.childName.size() <= 40 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+        data.description is string && data.description.size() <= 240 &&
+        data.rewardMinutes is int && data.rewardMinutes >= 5 && data.rewardMinutes <= 180 &&
+        data.status in ['OPEN', 'SUBMITTED', 'APPROVED', 'REJECTED'] &&
+        data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+        isBoundedStringList(data.memberUids, 10) && data.memberUids.size() >= 1 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLocationLog(data, familyId) {
+      return data.familyId == familyId &&
+        isValidId(data.deviceId) &&
+        data.childName is string && data.childName.size() >= 1 && data.childName.size() <= 40 &&
+        data.eventLabel is string && data.eventLabel.size() >= 1 && data.eventLabel.size() <= 80 &&
+        data.zoneName is string && data.zoneName.size() <= 60 &&
+        data.insideSafeZone is bool &&
+        data.latitude is number && data.latitude >= -90.0 && data.latitude <= 90.0 &&
+        data.longitude is number && data.longitude >= -180.0 && data.longitude <= 180.0 &&
+        data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+        isBoundedStringList(data.memberUids, 10) && data.memberUids.size() >= 1 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // --- Collection: pairingCodes ---
+    match /pairingCodes/{code} {
+      allow get: if isSignedIn() && isValidCode(code);
+      allow list: if false;
+      allow create: if isSignedIn() &&
+        isValidCode(code) &&
+        isValidPairingCode(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().keys().hasAll(['familyId', 'ownerUid', 'familyName', 'active', 'createdAt']) &&
+        incoming().keys().hasOnly(['familyId', 'ownerUid', 'familyName', 'active', 'createdAt']);
+      allow update: if isSignedIn() &&
+        isValidCode(code) &&
+        isValidPairingCode(incoming()) &&
+        existing().ownerUid == request.auth.uid &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().familyId == existing().familyId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['familyName', 'active']);
+      allow delete: if isSignedIn() && isValidCode(code) && existing().ownerUid == request.auth.uid;
+    }
+
+    // --- Collection: families ---
+    match /families/{familyId} {
+      allow get: if isSignedIn() && isValidId(familyId) && request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+      allow create: if isSignedIn() &&
+        isValidId(familyId) &&
+        isValidFamily(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().keys().hasAll(['name', 'ownerUid', 'parentUids', 'memberUids', 'pairingCode', 'pairingEnabled', 'pinHash', 'pinSalt', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['name', 'ownerUid', 'parentUids', 'memberUids', 'pairingCode', 'pairingEnabled', 'pinHash', 'pinSalt', 'createdAt', 'updatedAt']);
+
+      allow update: if isSignedIn() &&
+        isValidId(familyId) &&
+        isValidFamily(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt && (
+          (request.auth.uid in existing().parentUids &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'pairingCode', 'pairingEnabled', 'pinHash', 'pinSalt', 'memberUids', 'updatedAt'])) ||
+          (existing().pairingEnabled == true &&
+            incoming().pairingCode == existing().pairingCode &&
+            incoming().memberUids.hasAll(existing().memberUids) &&
+            incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+            request.auth.uid in incoming().memberUids &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']))
+        );
+
+      allow delete: if isSignedIn() && isValidId(familyId) && existing().ownerUid == request.auth.uid;
+
+      // --- Subcollection: devices ---
+      match /devices/{deviceId} {
+        allow get: if isSignedIn() && isValidId(familyId) && isValidId(deviceId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+        allow create: if isSignedIn() &&
+          isValidId(familyId) &&
+          isValidId(deviceId) &&
+          isValidChildDevice(incoming(), familyId) &&
+          isFamilyMember(familyId) &&
+          incoming().ownerUid == familyDoc(familyId).data.ownerUid &&
+          request.auth.uid in incoming().memberUids;
+
+        allow update: if isSignedIn() &&
+          isValidId(familyId) &&
+          isValidId(deviceId) &&
+          isValidChildDevice(incoming(), familyId) &&
+          incoming().familyId == existing().familyId &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdAt == existing().createdAt && (
+            // Action: Parent updates controls, weekday/weekend schedules, messages, ring alarm, memberUids
+            (request.auth.uid in existing().parentUids &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'childName', 'dailyLimitMinutes', 'weekendLimitMinutes', 'weekendScheduleEnabled',
+                'weekendBedtimeStart', 'weekendBedtimeEnd', 'bonusMinutesToday', 'locked', 'lockReason',
+                'bedtimeStart', 'bedtimeEnd', 'bedtimeEnabled', 'studyStart', 'studyEnd',
+                'studyEnabled', 'apkApprovalRequired', 'safeBrowsingEnabled', 'blockedKeywords',
+                'parentMessage', 'parentMessageRead', 'ringRequested', 'sosActive', 'memberUids', 'updatedAt'
+              ])) ||
+            // Action: Child device reports telemetry, acknowledges parent message, or silences ring alarm
+            (request.auth.uid == existing().childUid &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'deviceModel', 'usedMinutesToday', 'batteryPercent', 'lastLat', 'lastLng',
+                'locationLabel', 'insideSafeZone', 'sosActive', 'parentMessageRead', 'ringRequested',
+                'usageStatsReady', 'locationReady', 'accessibilityReady', 'deviceAdminReady',
+                'mirrorReady', 'online', 'lastSeenAt', 'updatedAt'
+              ]) &&
+              (!('ringRequested' in incoming().diff(existing()).affectedKeys()) || incoming().ringRequested == false))
+          );
+
+        allow delete: if isSignedIn() && isValidId(familyId) && isValidId(deviceId) && request.auth.uid in existing().parentUids;
+      }
+
+      // --- Subcollection: requests ---
+      match /requests/{requestId} {
+        allow get: if isSignedIn() && isValidId(familyId) && isValidId(requestId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+        allow create: if isSignedIn() &&
+          isValidId(familyId) &&
+          isValidId(requestId) &&
+          isValidApprovalRequest(incoming(), familyId) &&
+          isFamilyMember(familyId) &&
+          incoming().status == 'PENDING' &&
+          incoming().ownerUid == familyDoc(familyId).data.ownerUid &&
+          request.auth.uid in incoming().memberUids;
+
+        allow update: if isSignedIn() &&
+          isValidId(familyId) &&
+          isValidId(requestId) &&
+          isValidApprovalRequest(incoming(), familyId) &&
+          incoming().familyId == existing().familyId &&
+          incoming().deviceId == existing().deviceId &&
+          incoming().type == existing().type &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdAt == existing().createdAt && (
+            (isFamilyParent(familyId) &&
+              existing().status == 'PENDING' &&
+              incoming().status in ['APPROVED', 'REJECTED'] &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'parentNote', 'updatedAt'])) ||
+            (isFamilyParent(familyId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']))
+          );
+
+        allow delete: if isSignedIn() && isValidId(familyId) && isValidId(requestId) && isFamilyParent(familyId);
+      }
+
+      // --- Subcollection: tasks (Task-to-Earn missions) ---
+      match /tasks/{taskId} {
+        allow get: if isSignedIn() && isValidId(familyId) && isValidId(taskId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+        allow create: if isSignedIn() &&
+          isValidId(familyId) &&
+          isValidId(taskId) &&
+          isValidFamilyTask(incoming(), familyId) &&
+          isFamilyParent(familyId) &&
+          incoming().status == 'OPEN' &&
+          incoming().ownerUid == familyDoc(familyId).data.ownerUid;
+
+        allow update: if isSignedIn() &&
+          isValidId(familyId) &&
+          isValidId(taskId) &&
+          isValidFamilyTask(incoming(), familyId) &&
+          incoming().familyId == existing().familyId &&
+          incoming().deviceId == existing().deviceId &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdAt == existing().createdAt && (
+            // Action: Child submits an open/rejected mission as done
+            (isFamilyMember(familyId) &&
+              existing().status in ['OPEN', 'REJECTED'] &&
+              incoming().status == 'SUBMITTED' &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+            // Action: Parent approves/rejects submitted or open mission, or edits details
+            (isFamilyParent(familyId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'rewardMinutes', 'status', 'memberUids', 'updatedAt']))
+          );
+
+        allow delete: if isSignedIn() && isValidId(familyId) && isValidId(taskId) && isFamilyParent(familyId);
+      }
+
+      // --- Subcollection: locationLogs (Location history timeline) ---
+      match /locationLogs/{logId} {
+        allow get: if isSignedIn() && isValidId(familyId) && isValidId(logId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+        allow create: if isSignedIn() &&
+          isValidId(familyId) &&
+          isValidId(logId) &&
+          isValidLocationLog(incoming(), familyId) &&
+          isFamilyMember(familyId) &&
+          incoming().ownerUid == familyDoc(familyId).data.ownerUid;
+
+        allow update: if isSignedIn() &&
+          isValidId(familyId) &&
+          isValidId(logId) &&
+          isValidLocationLog(incoming(), familyId) &&
+          isFamilyParent(familyId) &&
+          incoming().familyId == existing().familyId &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(familyId) && isValidId(logId) && isFamilyParent(familyId);
+      }
+
+      // --- Subcollection: appRules ---
+      match /appRules/{ruleId} {
+        allow get: if isSignedIn() && isValidId(familyId) && isValidId(ruleId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+        allow create: if isSignedIn() &&
+          isValidId(familyId) &&
+          isValidId(ruleId) &&
+          isValidAppRule(incoming(), familyId) &&
+          isFamilyMember(familyId) &&
+          incoming().ownerUid == familyDoc(familyId).data.ownerUid;
+
+        allow update: if isSignedIn() &&
+          isValidId(familyId) &&
+          isValidId(ruleId) &&
+          isValidAppRule(incoming(), familyId) &&
+          incoming().familyId == existing().familyId &&
+          incoming().deviceId == existing().deviceId &&
+          incoming().packageName == existing().packageName &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdAt == existing().createdAt && (
+            (isFamilyParent(familyId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['appName', 'category', 'limitMinutes', 'usedMinutes', 'blocked', 'memberUids', 'updatedAt'])) ||
+            (isFamilyMember(familyId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['usedMinutes', 'updatedAt']))
+          );
+
+        allow delete: if isSignedIn() && isValidId(familyId) && isValidId(ruleId) && isFamilyParent(familyId);
+      }
+
+      // --- Subcollection: geofences ---
+      match /geofences/{geofenceId} {
+        allow get: if isSignedIn() && isValidId(familyId) && isValidId(geofenceId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+        allow create: if isSignedIn() &&
+          isValidId(familyId) &&
+          isValidId(geofenceId) &&
+          isValidGeofenceZone(incoming(), familyId) &&
+          isFamilyParent(familyId) &&
+          incoming().ownerUid == familyDoc(familyId).data.ownerUid;
+
+        allow update: if isSignedIn() &&
+          isValidId(familyId) &&
+          isValidId(geofenceId) &&
+          isValidGeofenceZone(incoming(), familyId) &&
+          isFamilyParent(familyId) &&
+          incoming().familyId == existing().familyId &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'latitude', 'longitude', 'radiusMeters', 'enabled', 'memberUids', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(familyId) && isValidId(geofenceId) && isFamilyParent(familyId);
+      }
+
+      // --- Subcollection: alerts ---
+      match /alerts/{alertId} {
+        allow get: if isSignedIn() && isValidId(familyId) && isValidId(alertId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+        allow create: if isSignedIn() &&
+          isValidId(familyId) &&
+          isValidId(alertId) &&
+          isValidSafetyAlert(incoming(), familyId) &&
+          isFamilyMember(familyId) &&
+          incoming().ownerUid == familyDoc(familyId).data.ownerUid;
+
+        allow update: if isSignedIn() &&
+          isValidId(familyId) &&
+          isValidId(alertId) &&
+          isValidSafetyAlert(incoming(), familyId) &&
+          isFamilyParent(familyId) &&
+          incoming().familyId == existing().familyId &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['acknowledged', 'memberUids', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(familyId) && isValidId(alertId) && isFamilyParent(familyId);
+      }
+
+      // --- Subcollection: usageLogs ---
+      match /usageLogs/{logId} {
+        allow get: if isSignedIn() && isValidId(familyId) && isValidId(logId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+        allow create: if isSignedIn() &&
+          isValidId(familyId) &&
+          isValidId(logId) &&
+          isValidUsageLog(incoming(), familyId) &&
+          isFamilyMember(familyId) &&
+          incoming().ownerUid == familyDoc(familyId).data.ownerUid;
+
+        allow update: if isSignedIn() &&
+          isValidId(familyId) &&
+          isValidId(logId) &&
+          isValidUsageLog(incoming(), familyId) &&
+          isFamilyMember(familyId) &&
+          incoming().familyId == existing().familyId &&
+          incoming().deviceId == existing().deviceId &&
+          incoming().dayKey == existing().dayKey &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['totalMinutes', 'topAppsSummary', 'memberUids', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(familyId) && isValidId(logId) && isFamilyParent(familyId);
+      }
+
+      // --- Subcollection: mirror ---
+      match /mirror/{deviceId} {
+        allow get: if isSignedIn() && isValidId(familyId) && isValidId(deviceId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+        allow create: if isSignedIn() &&
+          isValidId(familyId) &&
+          isValidId(deviceId) &&
+          isValidMirrorSession(incoming(), familyId) &&
+          isFamilyMember(familyId) &&
+          incoming().ownerUid == familyDoc(familyId).data.ownerUid;
+
+        allow update: if isSignedIn() &&
+          isValidId(familyId) &&
+          isValidId(deviceId) &&
+          isValidMirrorSession(incoming(), familyId) &&
+          incoming().familyId == existing().familyId &&
+          incoming().deviceId == existing().deviceId &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdAt == existing().createdAt && (
+            (isFamilyParent(familyId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['viewerActive', 'statusMessage', 'memberUids', 'updatedAt'])) ||
+            (request.auth.uid == existing().childUid &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'permissionGranted', 'streaming', 'frameBase64', 'frameWidth',
+                'frameHeight', 'frameSeq', 'statusMessage', 'updatedAt'
+              ]))
+          );
+
+        allow delete: if isSignedIn() && isValidId(familyId) && isValidId(deviceId) && isFamilyParent(familyId);
+      }
+    }
+  }
+}
